@@ -54,10 +54,6 @@ async def generate_shadow(
             fg_bytes, bg_bytes, depth_bytes, angle, elevation, opacity, scale
         )
         
-        composite, shadow, mask = shadow_engine.process_shadow(
-            fg_bytes, bg_bytes, depth_bytes, angle, elevation, opacity, scale
-        )
-        
         return JSONResponse({
             "composite": base64.b64encode(composite).decode('utf-8'),
             "shadow": base64.b64encode(shadow).decode('utf-8'),

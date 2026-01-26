@@ -112,6 +112,46 @@ def apply_variable_blur(shadow_mask: np.ndarray, pivot: Tuple[int, int]) -> np.n
     
     return out.astype(np.uint8)
 
+def apply_depth_displacement(
+    shadow_mask: np.ndarray,
+    depth_map: np.ndarray,
+    pivot: Tuple[int, int],
+    angle: float,
+    elevation: float
+) -> np.ndarray:
+
+    h, w = shadow_mask.shape
+    
+    depth_resized = cv2.resize(depth_map, (w, h))
+    
+    depth_norm = depth_resized.astype(np.float32) / 255.0
+    
+    grid_y, grid_x = np.mgrid[0:h, 0:w].astype(np.float32)
+    
+    shad_angle_rad = np.deg2rad(angle + 180)
+    dx = np.cos(shad_angle_rad)
+    dy = np.sin(shad_angle_rad)
+    
+    strength = 30.0 
+    
+    displacement = (1.0 - depth_norm) * strength
+    
+    map_x = (grid_x - displacement * dx).astype(np.float32)
+    map_y = (grid_y - displacement * dy).astype(np.float32)
+    
+    displaced_shadow = cv2.remap(
+        shadow_mask, 
+        map_x, 
+        map_y, 
+        interpolation=cv2.INTER_LINEAR,
+        borderMode=cv2.BORDER_CONSTANT,
+        borderValue=0
+    )
+
+    
+    return displaced_shadow
+
+
 def process_shadow(
     fg_bytes: bytes,
     bg_bytes: bytes,
@@ -143,7 +183,6 @@ def process_shadow(
         target_h = bg_h * scale
         resize_factor = target_h / fg_h
         fg = cv2.resize(fg, None, fx=resize_factor, fy=resize_factor)
-        # Update dimensions after resize
         fg_h, fg_w = fg.shape[:2]
     
     offset_x = (bg_w - fg_w) // 2
@@ -166,10 +205,39 @@ def process_shadow(
     if (y2 > y1) and (x2 > x1):
         shadow_canvas_mask[y1:y2, x1:x2] = fg_alpha[fg_y1:fg_y2, fg_x1:fg_x2]
     
-    raw_shadow = generate_shadow_mask(shadow_canvas_mask, pivot_global, angle, elevation)
+    full_h, full_w = shadow_canvas_mask.shape
     
-    realistic_shadow = apply_variable_blur(raw_shadow, pivot_global)
+    processing_scale = 0.4 
     
+    small_w = int(full_w * processing_scale)
+    small_h = int(full_h * processing_scale)
+    
+    if small_w < 100 or small_h < 100:
+        processing_scale = 1.0
+        small_w, small_h = full_w, full_h
+    
+    mask_small = cv2.resize(shadow_canvas_mask, (small_w, small_h), interpolation=cv2.INTER_AREA)
+    
+    p_x, p_y = pivot_global
+    pivot_small = (int(p_x * processing_scale), int(p_y * processing_scale))
+    
+    raw_shadow_small = generate_shadow_mask(mask_small, pivot_small, angle, elevation)
+    
+    if depth_bytes is not None:
+        try:
+            depth_map = load_image_from_bytes(depth_bytes)
+            if len(depth_map.shape) == 3:
+                depth_map = cv2.cvtColor(depth_map, cv2.COLOR_BGR2GRAY)
+            
+            raw_shadow_small = apply_depth_displacement(raw_shadow_small, depth_map, pivot_small, angle, elevation)
+        except Exception as e:
+            print(f"Error applying depth map: {e}")
+            pass
+    
+    realistic_shadow_small = apply_variable_blur(raw_shadow_small, pivot_small)
+    
+    realistic_shadow = cv2.resize(realistic_shadow_small, (full_w, full_h), interpolation=cv2.INTER_LINEAR)
+
     shadow_layer = np.zeros((bg_h, bg_w, 4), dtype=np.uint8)
     shadow_layer[:, :, 0:3] = 0 
     shadow_layer[:, :, 3] = (realistic_shadow * opacity).astype(np.uint8)
