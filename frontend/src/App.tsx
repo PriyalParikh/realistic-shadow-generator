@@ -97,7 +97,7 @@ function App() {
 
           <div className="space-y-2">
             <div className="flex justify-between items-center">
-              <label className="block text-xs text-gray-400">Depth Map (Optional)</label>
+              <label className="block text-xs text-gray-400">Depth Map</label>
               <span className="text-[10px] px-1.5 py-0.5 bg-yellow-900 text-yellow-200 rounded">BONUS</span>
             </div>
             <input type="file" onChange={handleFileChange(setDepthFile)} className="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-yellow-900 file:text-yellow-300 hover:file:bg-yellow-800 transition-colors cursor-pointer bg-gray-800 rounded-lg p-1" />
