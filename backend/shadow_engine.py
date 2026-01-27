@@ -128,6 +128,8 @@ def apply_depth_displacement(
     
     grid_y, grid_x = np.mgrid[0:h, 0:w].astype(np.float32)
     
+    depth_norm = cv2.GaussianBlur(depth_norm, (21, 21), 0)
+    
     shad_angle_rad = np.deg2rad(angle + 180)
     dx = np.cos(shad_angle_rad)
     dy = np.sin(shad_angle_rad)
